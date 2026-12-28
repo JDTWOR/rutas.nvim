@@ -2,9 +2,9 @@
 
 [![CI](https://github.com/JDTWOR/rutas.nvim/actions/workflows/ci.yml/badge.svg)](https://github.com/JDTWOR/rutas.nvim/actions/workflows/ci.yml)
 
-Busca las rutas HTTP de tu proyecto y salta a su código, sin arrancar el servidor.
+Busca las rutas HTTP de tu proyecto y salta a su código, sin arrancar el servidor. Entiende frameworks de Rust, Go, Java, Python, Node y Blood.
 
-*Find every HTTP route in your project from Neovim. Axum first, with full paths resolved across files.*
+*Find every HTTP route in your project from Neovim, with full paths resolved across files.*
 
 ```text
 GET       /api/v1/items              list      src/modules/items/api.rs
@@ -22,10 +22,11 @@ GET     ~ /huerfana                  index     src/modules/orphan.rs
 
 | Lenguaje | Soporte |
 | --- | --- |
-| Rust | Axum, incluido `utoipa-axum` (`OpenApiRouter`, `routes!`) |
+| Rust | Axum (con `utoipa-axum`), Actix Web, Rocket |
 | Go | net/http, gin, echo, chi, fiber, gorilla/mux |
-| Java | Spring con anotaciones |
-| Python | FastAPI, Flask, Django y routers de Django REST Framework |
+| Java | Spring con anotaciones, constantes y `context-path` |
+| Python | FastAPI, Flask (con MethodView y Flask-RESTful), Django y Django REST Framework |
+| JavaScript y TypeScript | Express, Hono (con `zod-openapi`), NestJS |
 | Blood | Anotaciones `@http.*` |
 
 ## Instalación
@@ -53,17 +54,17 @@ Con [lazy.nvim](https://github.com/folke/lazy.nvim):
 :checkhealth rutas  " comprobar requisitos
 ```
 
-`ANY` son rutas que aceptan cualquier método, así que también salen al filtrar por uno. Django siempre da `ANY`, porque el método lo decide la vista.
+`ANY` son rutas que aceptan cualquier método, así que también salen al filtrar por uno. En Django el método sale de la vista (clases genéricas, `@api_view`, ViewSets); si no se puede saber, es `ANY`.
 
 ## Configuración
 
-Estos son los valores por defecto; no hace falta copiar nada.
+No hace falta copiar nada; estas son las opciones.
 
 ```lua
 opts = {
   picker = "auto",  -- "snacks" o "select"
   root = nil,       -- ruta, o función(buf) que la devuelve; por defecto, la raíz de git
-  frameworks = { axum = true, go = true, spring = true, python = true, django = true, blood = true },
+  frameworks = { spring = false },  -- todos activos; pon a false los que no quieras buscar
   exclude = { "**/node_modules/**", "**/target/**", "**/tests/**" --[[ … ]] },
 }
 ```
@@ -74,7 +75,7 @@ Colores: `RutasGET`, `RutasPOST`, `RutasPUT`, `RutasPATCH`, `RutasDELETE`, `Ruta
 
 ## Límites
 
-Lee el código, no lo ejecuta. No ve rutas creadas en bucles, con macros propias o con textos calculados (`format!`); en ese último caso muestra el trozo desconocido entre `‹ ›`. Tampoco aplica prefijos que estén en archivos de configuración, como `server.servlet.context-path`.
+Lee el código, no lo ejecuta. No ve rutas creadas en bucles, con macros propias o con textos calculados; en ese último caso muestra el trozo desconocido entre `‹ ›`. En Go, si un router pasa por una interfaz con varias implementaciones, la ruta queda como parcial.
 
 ## Desarrollo
 

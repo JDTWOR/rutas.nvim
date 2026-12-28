@@ -3,7 +3,8 @@ local config = require("rutas.config")
 local M = {}
 
 M.METHODS = { "get", "post", "put", "patch", "delete", "head", "options", "trace", "ws", "any" }
-M.FRAMEWORKS = { "axum", "go", "spring", "fastapi", "flask", "django", "blood" }
+M.FRAMEWORKS =
+  { "axum", "actix", "rocket", "go", "spring", "fastapi", "flask", "django", "express", "hono", "nest", "blood" }
 
 ---@param opts? rutas.Config
 function M.setup(opts)
@@ -18,10 +19,16 @@ function M.root()
   end
   return root
     or vim.fs.root(0, ".git")
-    or vim.fs.root(
-      0,
-      { "Cargo.toml", "go.mod", "pom.xml", "build.gradle", "build.gradle.kts", "manage.py", "pyproject.toml" }
-    )
+    or vim.fs.root(0, {
+      "Cargo.toml",
+      "go.mod",
+      "pom.xml",
+      "build.gradle",
+      "build.gradle.kts",
+      "manage.py",
+      "pyproject.toml",
+      "package.json",
+    })
     or vim.fn.getcwd()
 end
 

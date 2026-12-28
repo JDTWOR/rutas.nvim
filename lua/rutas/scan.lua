@@ -3,16 +3,21 @@ local config = require("rutas.config")
 
 local M = {}
 
-M.frameworks = { "axum", "go", "spring", "python", "django", "blood" }
+M.frameworks = { "axum", "actix", "rocket", "go", "spring", "python", "django", "express", "nest", "blood" }
 
 local SLICE_MS = 12
 
-local function has_parser(lang)
-  return lang == nil or (pcall(vim.treesitter.language.inspect, lang))
+--- Primer parser que falta de los que pide un framework.
+local function missing_parser(langs)
+  for _, lang in ipairs(type(langs) == "table" and langs or { langs }) do
+    if not pcall(vim.treesitter.language.inspect, lang) then
+      return lang
+    end
+  end
 end
 
 ---@return string[] files, string? error
-local function find_files(root, fw)
+local function find_files(root, fw, pattern)
   local cmd = { "rg", "--files-with-matches", "--no-messages", "--no-require-git", "--sort=path" }
   for _, glob in ipairs(fw.globs) do
     vim.list_extend(cmd, { "-g", glob })
@@ -21,7 +26,7 @@ local function find_files(root, fw)
     vim.list_extend(cmd, { "-g", "!" .. dir })
   end
   -- Desde la raíz, para que `exclude` no mire las carpetas que la contienen.
-  vim.list_extend(cmd, { "-e", fw.pattern, "--", "." })
+  vim.list_extend(cmd, { "-e", pattern, "--", "." })
   local ok, result = pcall(function()
     return vim.system(cmd, { text = true, cwd = root }):wait(20000)
   end)
@@ -36,14 +41,6 @@ local function find_files(root, fw)
   end, files)
 end
 
-local function uses_marker(files, marker)
-  if not marker or #files == 0 then
-    return #files > 0
-  end
-  local cmd = vim.list_extend({ "rg", "--quiet", "--no-messages", "-e", marker, "--" }, files)
-  return vim.system(cmd):wait().code == 0
-end
-
 ---@param root string
 ---@param tick fun()
 ---@return rutas.Route[] routes, string[] problems
@@ -52,12 +49,17 @@ local function scan(root, tick)
   for _, name in ipairs(M.frameworks) do
     if config.options.frameworks[name] ~= false then
       local fw = require("rutas.frameworks." .. name)
-      local files, err = find_files(root, fw)
+      -- `marker` delata el framework; `pattern`, todos los archivos que hay que leer.
+      local files, err = find_files(root, fw, fw.marker or fw.pattern)
+      if not err and #files > 0 and fw.marker then
+        files, err = find_files(root, fw, fw.pattern)
+      end
       if err then
         return routes, { err }
       end
-      if uses_marker(files, fw.marker) then
-        if has_parser(fw.lang) then
+      if #files > 0 then
+        local missing = missing_parser(fw.lang)
+        if not missing then
           local ok, found = xpcall(fw.scan, debug.traceback, files, root, tick)
           if ok then
             vim.list_extend(routes, found)
@@ -67,8 +69,8 @@ local function scan(root, tick)
         else
           problems[#problems + 1] = ("%s: falta el parser de tree-sitter `%s` (:TSInstall %s)"):format(
             name,
-            fw.lang,
-            fw.lang
+            missing,
+            missing
           )
         end
       end

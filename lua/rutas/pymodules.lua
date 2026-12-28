@@ -1,53 +1,50 @@
---- Encuentra a qué archivo apunta un import de Python.
+--- Resuelve imports, constantes y textos de Python.
 local util = require("rutas.util")
 
 local M = {}
 
 local text, field, children = util.text, util.field, util.children
 
----@param files string[]
----@return fun(module: string, from: string): string?
-function M.index(files, root)
-  local by_suffix = {}
-  for _, file in ipairs(files) do
-    local rel = file:sub(#root + 2):gsub("%.py$", ""):gsub("/__init__$", "")
-    local segs = vim.split(rel, "/", { plain = true })
-    for i = 1, #segs do
-      local suffix = table.concat(segs, ".", i)
-      by_suffix[suffix] = by_suffix[suffix] or {}
-      table.insert(by_suffix[suffix], file)
-    end
-  end
+local function is_dir(path)
+  local stat = vim.uv.fs_stat(path)
+  return stat ~= nil and stat.type == "directory"
+end
 
-  return function(module, from)
-    local dots, rest = module:match("^(%.*)(.*)$")
-    if #dots > 0 then
-      local dir = vim.fs.dirname(from)
-      for _ = 2, #dots do
-        dir = vim.fs.dirname(dir)
-      end
-      local base = dir .. (rest ~= "" and "/" .. rest:gsub("%.", "/") or "")
-      for _, file in ipairs(files) do
-        if file == base .. ".py" or file == base .. "/__init__.py" then
-          return file
-        end
-      end
-      return nil
+local function is_file(path)
+  local stat = vim.uv.fs_stat(path)
+  return stat ~= nil and stat.type == "file"
+end
+
+--- Archivo o paquete de una ruta sin extensión.
+---@return { file?: string, dir?: string }?
+local function at(base)
+  if is_file(base .. "/__init__.py") then
+    return { file = base .. "/__init__.py", dir = base }
+  elseif is_file(base .. ".py") then
+    return { file = base .. ".py" }
+  elseif is_dir(base) then
+    return { dir = base }
+  end
+end
+
+--- Busca un módulo como lo haría Python desde `from`, sin salir de `root`.
+---@return { file?: string, dir?: string }?
+function M.find(module, from, root)
+  local dots, rest = module:match("^(%.*)(.*)$")
+  local path = rest:gsub("%.", "/")
+  local dir = vim.fs.dirname(from)
+  if #dots > 0 then
+    for _ = 2, #dots do
+      dir = vim.fs.dirname(dir)
     end
-    -- Con varios candidatos gana el que comparte más ruta con quien importa.
-    local best, score, tie
-    for _, file in ipairs(by_suffix[module] or {}) do
-      local n = 0
-      while n < #file and file:byte(n + 1) == from:byte(n + 1) do
-        n = n + 1
-      end
-      if not score or n > score then
-        best, score, tie = file, n, false
-      elseif n == score then
-        tie = true
-      end
+    return at(path == "" and dir or dir .. "/" .. path)
+  end
+  while #dir >= #root do
+    local found = at(dir .. "/" .. path) or at(dir .. "/src/" .. path)
+    if found and (found.file or found.dir ~= root) then
+      return found
     end
-    return not tie and best or nil
+    dir = vim.fs.dirname(dir)
   end
 end
 
@@ -83,18 +80,60 @@ function M.imports(tree, src)
   return out
 end
 
---- Contenido de un string sin comillas, o nil si no es un literal simple.
-function M.string(node, src)
-  if node and node:type() == "string" then
+--- Textos con pinta de prefijo (`API_V1_STR = "/api/v1"`) de todos los archivos.
+--- Un nombre con valores distintos no sirve: no se sabe cuál toca.
+function M.constants(units)
+  local all = {}
+  for _, unit in ipairs(units) do
+    for line in unit.src:gmatch("[^\n]+") do
+      local name, value = line:match("^%s*([%w_]+)%s*=%s*[\"'](/?[%w_/{}%.%-]*)[\"']")
+      if not name then
+        name, value = line:match("^%s*([%w_]+)%s*:%s*[%w_%.%[%]]+%s*=%s*[\"'](/?[%w_/{}%.%-]*)[\"']")
+      end
+      if name and (value == "" or value:sub(1, 1) == "/") then
+        if all[name] == nil then
+          all[name] = value
+        elseif all[name] ~= value then
+          all[name] = false
+        end
+      end
+    end
+  end
+  return all
+end
+
+--- Valor de un texto. Con `constants`, también nombres, f-strings y sumas.
+---@return string?
+function M.string(node, src, constants)
+  if not node then
+    return nil
+  end
+  local kind = node:type()
+  if kind == "string" then
     local out = {}
     for _, part in ipairs(children(node)) do
       if part:type() == "string_content" then
         out[#out + 1] = text(part, src)
       elseif part:type() == "interpolation" then
-        out[#out + 1] = util.unknown(text(part, src))
+        local inner = children(part)[1]
+        out[#out + 1] = M.string(inner, src, constants) or util.unknown(text(inner or part, src))
       end
     end
     return table.concat(out)
+  elseif kind == "concatenated_string" then
+    local out = {}
+    for _, part in ipairs(children(node)) do
+      out[#out + 1] = M.string(part, src, constants) or ""
+    end
+    return table.concat(out)
+  elseif not constants then
+    return nil
+  elseif kind == "identifier" or kind == "attribute" then
+    return constants[text(node, src):match("[%w_]+$")] or nil
+  elseif kind == "binary_operator" then
+    local left, right = field(node, "left"), field(node, "right")
+    local a, b = M.string(left, src, constants), M.string(right, src, constants)
+    return (a or b) and (a or util.unknown(text(left, src))) .. (b or util.unknown(text(right, src))) or nil
   end
 end
 

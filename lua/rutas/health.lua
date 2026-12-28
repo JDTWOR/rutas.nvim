@@ -22,7 +22,15 @@ function M.check()
     health.info("Sin snacks.nvim: se usará vim.ui.select")
   end
 
-  for lang, use in pairs({ rust = "Axum", go = "Go", java = "Spring", python = "FastAPI, Flask y Django" }) do
+  for lang, use in pairs({
+    rust = "Axum, Actix y Rocket",
+    go = "Go",
+    java = "Spring",
+    python = "FastAPI, Flask y Django",
+    javascript = "Express, Hono y NestJS",
+    typescript = "Express, Hono y NestJS",
+    tsx = "Express, Hono y NestJS",
+  }) do
     if pcall(vim.treesitter.language.inspect, lang) then
       health.ok(("Parser `%s` (%s)"):format(lang, use))
     else

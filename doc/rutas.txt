@@ -2,7 +2,8 @@
 
                                                                   *rutas.nvim*
 Lee el código con tree-sitter y muestra las rutas HTTP con su método, ruta
-completa y handler. Soporta Axum, Go, Spring, FastAPI, Flask, Django y Blood.
+completa y handler. Soporta Axum, Actix, Rocket, Go, Spring, FastAPI, Flask,
+Django, Express, Hono, NestJS y Blood.
 
 COMANDO                                                               *:Rutas*
 

@@ -1,0 +1,5 @@
+ANY /api/v2/dogs/bark bark
+GET /api/cats findAll
+GET /api/cats/:id findOne
+GET /api/cats/by-id/:id findOne
+POST ~/api/cats/‹ROUTE› create

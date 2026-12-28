@@ -17,12 +17,28 @@ local Graph = {}
 Graph.__index = Graph
 
 function Graph.new()
-  return setmetatable({ routes = {}, parents = {}, own = {} }, Graph)
+  return setmetatable({ routes = {}, parents = {}, own = {}, same = {} }, Graph)
 end
 
 function Graph:route(key, route)
   route.node = key
   self.routes[#self.routes + 1] = route
+end
+
+--- `a` y `b` son el mismo router con dos nombres.
+function Graph:alias(a, b)
+  a, b = self:find(a), self:find(b)
+  if a ~= b then
+    self.same[a] = b
+  end
+end
+
+--- Nombre definitivo de un nodo tras aplicar los alias.
+function Graph:find(key)
+  while self.same[key] do
+    key = self.same[key]
+  end
+  return key
 end
 
 ---@param override? boolean  el prefijo sustituye al propio del hijo (Flask)
@@ -37,6 +53,20 @@ end
 ---@return rutas.Route[]
 function Graph:resolve(opts)
   local memo, visiting = {}, {}
+  local all_parents, all_own = {}, {}
+  for child, list in pairs(self.parents) do
+    child = self:find(child)
+    all_parents[child] = all_parents[child] or {}
+    for _, parent in ipairs(list) do
+      parent.key = self:find(parent.key)
+      if parent.key ~= child then
+        table.insert(all_parents[child], parent)
+      end
+    end
+  end
+  for key, prefix in pairs(self.own) do
+    all_own[self:find(key)] = prefix
+  end
 
   -- Prefijos posibles de un nodo: { [prefijo] = es_parcial }
   local function prefixes(key)
@@ -48,8 +78,8 @@ function Graph:resolve(opts)
     end
     visiting[key] = true
     local out = {}
-    local own = self.own[key] or ""
-    for _, parent in ipairs(self.parents[key] or {}) do
+    local own = all_own[key] or ""
+    for _, parent in ipairs(all_parents[key] or {}) do
       for prefix, partial in pairs(prefixes(parent.key)) do
         local full = util.join(prefix, parent.prefix, opts.collapse)
         full = parent.override and full or util.join(full, own, opts.collapse)
@@ -66,7 +96,7 @@ function Graph:resolve(opts)
 
   local out, seen = {}, {}
   for _, route in ipairs(self.routes) do
-    local found = prefixes(route.node)
+    local found = prefixes(self:find(route.node))
     local complete = vim.tbl_contains(vim.tbl_values(found), false)
     for prefix, partial in pairs(found) do
       -- Si se conoce una ruta completa, las parciales solo son ruido.
@@ -84,7 +114,7 @@ function Graph:resolve(opts)
             line = route.line,
             col = route.col,
             framework = route.framework or opts.framework,
-            partial = partial or path:find("‹", 1, true) ~= nil,
+            partial = partial or route.partial or path:find("‹", 1, true) ~= nil,
           }
         end
       end

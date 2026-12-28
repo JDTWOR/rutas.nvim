@@ -1,0 +1,7 @@
+DELETE ~/perdida lost
+GET / index
+GET /api/posts list
+GET /public/* FileServer::from("static")
+GET /search search
+POST /api/posts create
+PUT /admin/<id> edit

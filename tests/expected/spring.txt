@@ -1,6 +1,8 @@
+DELETE /shop/items/{id}/tags untag
 GET /api/users all
 GET /api/users/by-id/{id} one
 GET /api/users/{id} one
+GET /shop/items/{id} one
 PATCH /api/users/legacy legacy
 POST ~/api/users/‹Rutas.IMPORT› bulk
 PUT /api/users/legacy legacy

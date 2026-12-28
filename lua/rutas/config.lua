@@ -8,7 +8,18 @@ M.defaults = {
   ---@type nil|string|fun(buf: integer): string
   root = nil,
   --- Pon un framework a `false` para no buscarlo.
-  frameworks = { axum = true, go = true, spring = true, python = true, django = true, blood = true },
+  frameworks = {
+    axum = true,
+    actix = true,
+    rocket = true,
+    go = true,
+    spring = true,
+    python = true,
+    django = true,
+    express = true,
+    nest = true,
+    blood = true,
+  },
   --- Globs de ripgrep que se ignoran, además de lo que diga .gitignore.
   exclude = {
     "**/node_modules/**",
@@ -20,6 +31,10 @@ M.defaults = {
     "**/venv/**",
     "**/site-packages/**",
     "**/tests/**",
+    "**/__tests__/**",
+    "*.test.*",
+    "*.spec.*",
+    "*.d.ts",
     "**/src/test/**",
     "*_test.go",
     "test_*.py",

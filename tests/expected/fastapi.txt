@@ -1,9 +1,14 @@
 DELETE /users/{user_id} remove
 GET /health health
 GET /multi multi
+GET /static/* StaticFiles(directory="static")
 GET /v1/items/{item_id} show
+GET /v2/extra extra_view
 GET ~/perdida perdida
+GET ~/‹get_prefix()›/dynamic dynamic_view
+PATCH /v2/admin/ban ban
 POST /auth/token token
 POST /multi multi
 POST /v1/items create
+PUT /const/added added
 WS /ws ws

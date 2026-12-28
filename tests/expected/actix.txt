@@ -1,0 +1,12 @@
+ANY /inline inline
+DELETE ~/lost lost
+GET /admin/stats stats
+GET /api/files/{id} show
+GET /both both
+GET /health health
+GET ~/perdida stats
+HEAD /api/ping closure
+PATCH /api/users/{id} update
+POST /api/users create
+POST /both both
+PUT /api/files/{id} save

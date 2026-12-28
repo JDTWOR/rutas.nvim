@@ -11,3 +11,17 @@ def show(item_id: int):
 @router.post("")
 def create():
     pass
+
+
+extra = APIRouter()
+dynamic = APIRouter()
+
+
+@extra.get("/extra")
+def extra_view():
+    pass
+
+
+@dynamic.get("/dynamic")
+def dynamic_view():
+    pass

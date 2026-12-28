@@ -1,0 +1,12 @@
+ANY /legacy/old closure
+DELETE /api/v1/users/:id controller.remove
+GET / closure
+GET /a both
+GET /api/v1/users/:id controller.show
+GET /b both
+GET /books listBooks
+GET /health check
+GET ~/perdida controller.show
+PATCH /base/things this.update
+POST /api/v1/audit controller.audit
+POST /books createBook

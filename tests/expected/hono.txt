@@ -1,0 +1,6 @@
+DELETE /api/multi handler
+GET /api/ closure
+GET /api/books/ list
+GET /api/books/{id} show
+POST /api/chained handler
+PUT /api/multi handler
