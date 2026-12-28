@@ -1,0 +1,11 @@
+ANY /one/any handler
+DELETE /admin/cache clearCache
+GET /api/users/:id closure
+GET /auto/items/:id/ showItem
+GET /health closure
+GET /lazy/ lazyIndex
+GET /one/two/deep handler
+GET ~/perdida nada
+PATCH /api/users/:id saveUser
+POST /api/users/ createUser
+PUT /api/users/:id saveUser

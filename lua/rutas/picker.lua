@@ -17,6 +17,29 @@ local function method_hl(method)
   return HIGHLIGHTS["Rutas" .. method] and "Rutas" .. method or "RutasANY"
 end
 
+--- Abre el archivo de una ruta y deja el salto en la lista (`<C-o>` vuelve).
+---@param route rutas.Route
+function M.jump(route)
+  vim.cmd("normal! m'")
+  if vim.api.nvim_buf_get_name(0) ~= route.file then
+    vim.cmd.edit(vim.fn.fnameescape(route.file))
+  end
+  vim.api.nvim_win_set_cursor(0, { route.line, route.col })
+  vim.cmd("normal! zz")
+end
+
+--- Acción que copia un texto de la ruta elegida.
+local function copy(get)
+  return function(picker, item)
+    if item then
+      local text = get(item.route)
+      picker:close()
+      vim.fn.setreg(vim.v.register, text)
+      vim.notify("Copiado: " .. text, vim.log.levels.INFO, { title = "rutas.nvim" })
+    end
+  end
+end
+
 local function snacks(routes, title)
   local items = {}
   for i, route in ipairs(routes) do
@@ -31,6 +54,22 @@ local function snacks(routes, title)
   Snacks.picker.pick({
     title = title,
     items = items,
+    actions = {
+      rutas_path = copy(function(route)
+        return route.path
+      end),
+      rutas_curl = copy(function(route)
+        return require("rutas.url").curl(route, config.options.base_url)
+      end),
+    },
+    win = {
+      input = {
+        keys = {
+          ["<a-y>"] = { "rutas_path", mode = { "n", "i" }, desc = "Copiar la ruta" },
+          ["<a-c>"] = { "rutas_curl", mode = { "n", "i" }, desc = "Copiar como curl" },
+        },
+      },
+    },
     format = function(item, picker)
       local route = item.route
       local out = {
@@ -65,9 +104,7 @@ local function select(routes, title, root)
     end,
   }, function(route)
     if route then
-      vim.cmd.edit(vim.fn.fnameescape(route.file))
-      vim.api.nvim_win_set_cursor(0, { route.line, route.col })
-      vim.cmd("normal! zz")
+      M.jump(route)
     end
   end)
 end

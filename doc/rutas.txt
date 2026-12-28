@@ -3,7 +3,7 @@
                                                                   *rutas.nvim*
 Lee el código con tree-sitter y muestra las rutas HTTP con su método, ruta
 completa y handler. Soporta Axum, Actix, Rocket, Go, Spring, FastAPI, Flask,
-Django, Express, Hono, NestJS y Blood.
+Django, Express, Hono, Fastify, NestJS y Blood.
 
 COMANDO                                                               *:Rutas*
 
@@ -15,11 +15,28 @@ COMANDO                                                               *:Rutas*
     Las rutas `ANY` salen con cualquier método. Las marcadas con `~` son
     parciales: no se sabe dónde se monta su router.
 
+:Rutas {url}
+    Va a la ruta que atiende una URL, como `/users/42`. Si encajan varias,
+    deja elegir. |CTRL-O| vuelve.
+
+:Rutas cursor
+    Lo mismo con la URL de la línea actual: `fetch("/x")`, `hx-get="/x"`...
+
+:Rutas repetidas
+    Rutas con el mismo método y la misma forma dentro de una aplicación.
+
+TECLAS                                                         *rutas-teclas*
+
+Solo en el buscador de snacks:
+    <A-y>   Copia la ruta.
+    <A-c>   La copia como comando `curl`.
+
 CONFIGURACIÓN                                                  *rutas.setup()*
 
 require("rutas").setup({opts})
     picker       "auto" (por defecto), "snacks" o "select".
     root         Ruta del proyecto, o función(buf) que la devuelve.
+    base_url     Servidor de los `curl`: "http://localhost:3000".
     frameworks   Tabla; pon uno a `false` para no buscarlo.
     exclude      Globs de ripgrep que se ignoran, relativos a la raíz.
 

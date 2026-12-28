@@ -31,6 +31,7 @@ function M.scan(files, root, tick)
         line = fn.line,
         col = fn.col,
         partial = partial,
+        ranked = http.ranked,
       })
     end
   end

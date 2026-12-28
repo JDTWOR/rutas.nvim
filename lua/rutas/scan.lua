@@ -16,8 +16,8 @@ local function missing_parser(langs)
   end
 end
 
----@return string[] files, string? error
-local function find_files(root, fw, pattern)
+--- Lanza ripgrep sin esperar a que acabe.
+local function start(root, fw, pattern)
   local cmd = { "rg", "--files-with-matches", "--no-messages", "--no-require-git", "--sort=path" }
   for _, glob in ipairs(fw.globs) do
     vim.list_extend(cmd, { "-g", glob })
@@ -27,12 +27,25 @@ local function find_files(root, fw, pattern)
   end
   -- Desde la raíz, para que `exclude` no mire las carpetas que la contienen.
   vim.list_extend(cmd, { "-e", pattern, "--", "." })
-  local ok, result = pcall(function()
-    return vim.system(cmd, { text = true, cwd = root }):wait(20000)
+  local job = { done = false }
+  local ok, proc = pcall(vim.system, cmd, { text = true, cwd = root, timeout = 20000 }, function()
+    job.done = true
   end)
-  if not ok then
+  job.proc = ok and proc or nil
+  return job
+end
+
+---@param pause? fun()  cede el control mientras ripgrep trabaja
+---@return string[] files, string? error
+local function finish(job, root, pause)
+  if not job.proc then
     return {}, "no se pudo ejecutar ripgrep (rg)"
-  elseif result.code > 1 and result.stdout == "" then
+  end
+  while pause and not job.done do
+    pause()
+  end
+  local result = job.proc:wait()
+  if result.code > 1 and result.stdout == "" then
     return {}, "ripgrep falló: " .. vim.trim(result.stderr or "")
   end
   local files = vim.split(result.stdout or "", "\n", { trimempty = true })
@@ -43,35 +56,47 @@ end
 
 ---@param root string
 ---@param tick fun()
+---@param pause? fun()
 ---@return rutas.Route[] routes, string[] problems
-local function scan(root, tick)
-  local routes, problems = {}, {}
+local function scan(root, tick, pause)
+  local routes, problems, jobs = {}, {}, {}
   for _, name in ipairs(M.frameworks) do
     if config.options.frameworks[name] ~= false then
       local fw = require("rutas.frameworks." .. name)
       -- `marker` delata el framework; `pattern`, todos los archivos que hay que leer.
-      local files, err = find_files(root, fw, fw.marker or fw.pattern)
-      if not err and #files > 0 and fw.marker then
-        files, err = find_files(root, fw, fw.pattern)
-      end
+      jobs[#jobs + 1] = { name = name, fw = fw, job = start(root, fw, fw.marker or fw.pattern) }
+    end
+  end
+  for _, item in ipairs(jobs) do
+    local err
+    item.files, err = finish(item.job, root, pause)
+    if err then
+      return routes, { err }
+    end
+    item.job = #item.files > 0 and item.fw.marker and start(root, item.fw, item.fw.pattern) or nil
+  end
+  for _, item in ipairs(jobs) do
+    local files, err = item.files, nil
+    if item.job then
+      files, err = finish(item.job, root, pause)
       if err then
         return routes, { err }
       end
-      if #files > 0 then
-        local missing = missing_parser(fw.lang)
-        if not missing then
-          local ok, found = xpcall(fw.scan, debug.traceback, files, root, tick)
-          if ok then
-            vim.list_extend(routes, found)
-          else
-            problems[#problems + 1] = name .. ": " .. found
-          end
+    end
+    if #files > 0 then
+      local missing = missing_parser(item.fw.lang)
+      if missing then
+        problems[#problems + 1] = ("%s: falta el parser de tree-sitter `%s` (:TSInstall %s)"):format(
+          item.name,
+          missing,
+          missing
+        )
+      else
+        local ok, found = xpcall(item.fw.scan, debug.traceback, files, root, tick)
+        if ok then
+          vim.list_extend(routes, found)
         else
-          problems[#problems + 1] = ("%s: falta el parser de tree-sitter `%s` (:TSInstall %s)"):format(
-            name,
-            missing,
-            missing
-          )
+          problems[#problems + 1] = item.name .. ": " .. found
         end
       end
       tick()
@@ -104,16 +129,22 @@ function M.async(root, cb)
       if (vim.uv.hrtime() - started) / 1e6 > SLICE_MS then
         coroutine.yield()
       end
+    end, function()
+      coroutine.yield("espera")
     end)
     cb(routes, problems)
   end)
   local function step()
     started = vim.uv.hrtime()
-    local ok, err = coroutine.resume(thread)
+    local ok, value = coroutine.resume(thread)
     if not ok then
-      vim.notify(debug.traceback(thread, err), vim.log.levels.ERROR, { title = "rutas.nvim" })
+      vim.notify(debug.traceback(thread, value), vim.log.levels.ERROR, { title = "rutas.nvim" })
     elseif coroutine.status(thread) ~= "dead" then
-      vim.schedule(step)
+      if value == "espera" then
+        vim.defer_fn(step, 2)
+      else
+        vim.schedule(step)
+      end
     end
   end
   step()

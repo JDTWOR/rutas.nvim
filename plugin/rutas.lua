@@ -12,6 +12,6 @@ end, {
     local rutas = require("rutas")
     return vim.tbl_filter(function(word)
       return vim.startswith(word, lead:lower())
-    end, vim.list_extend(vim.list_extend({}, rutas.METHODS), rutas.FRAMEWORKS))
+    end, vim.list_extend(vim.list_extend({ "cursor", "repetidas" }, rutas.METHODS), rutas.FRAMEWORKS))
   end,
 })

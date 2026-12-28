@@ -12,6 +12,8 @@ local util = require("rutas.util")
 ---@field col integer
 ---@field framework string
 ---@field partial boolean  falta (o puede faltar) parte de la ruta
+---@field ranked? boolean  choca a propósito con otra (rank de Rocket)
+---@field roots? string[]  aplicaciones o routers principales de los que cuelga
 
 local Graph = {}
 Graph.__index = Graph
@@ -68,7 +70,7 @@ function Graph:resolve(opts)
     all_own[self:find(key)] = prefix
   end
 
-  -- Prefijos posibles de un nodo: { [prefijo] = es_parcial }
+  -- Prefijos posibles de un nodo: { [prefijo] = { partial, roots } }
   local function prefixes(key)
     if memo[key] then
       return memo[key]
@@ -80,14 +82,19 @@ function Graph:resolve(opts)
     local out = {}
     local own = all_own[key] or ""
     for _, parent in ipairs(all_parents[key] or {}) do
-      for prefix, partial in pairs(prefixes(parent.key)) do
+      for prefix, from in pairs(prefixes(parent.key)) do
         local full = util.join(prefix, parent.prefix, opts.collapse)
         full = parent.override and full or util.join(full, own, opts.collapse)
-        out[full] = partial and out[full] ~= false
+        local item = out[full] or { partial = true, roots = {} }
+        item.partial = item.partial and from.partial
+        for root in pairs(from.roots) do
+          item.roots[root] = true
+        end
+        out[full] = item
       end
     end
     if next(out) == nil then
-      out[own] = opts.is_partial ~= nil and opts.is_partial(key)
+      out[own] = { partial = opts.is_partial ~= nil and opts.is_partial(key), roots = { [key] = true } }
     end
     visiting[key] = nil
     memo[key] = out
@@ -97,8 +104,11 @@ function Graph:resolve(opts)
   local out, seen = {}, {}
   for _, route in ipairs(self.routes) do
     local found = prefixes(self:find(route.node))
-    local complete = vim.tbl_contains(vim.tbl_values(found), false)
-    for prefix, partial in pairs(found) do
+    local complete = vim.iter(vim.tbl_values(found)):any(function(item)
+      return not item.partial
+    end)
+    for prefix, item in pairs(found) do
+      local partial = item.partial
       -- Si se conoce una ruta completa, las parciales solo son ruido.
       if not (partial and complete) then
         local path = util.join(prefix, route.path, opts.collapse)
@@ -114,6 +124,8 @@ function Graph:resolve(opts)
             line = route.line,
             col = route.col,
             framework = route.framework or opts.framework,
+            ranked = route.ranked,
+            roots = vim.fn.sort(vim.tbl_keys(item.roots)),
             partial = partial or route.partial or path:find("‹", 1, true) ~= nil,
           }
         end

@@ -1,4 +1,4 @@
---- Express y Hono: comparten la forma `router.get("/x", handler)`.
+--- Express, Hono y Fastify: comparten la forma `router.get("/x", handler)`.
 local Graph = require("rutas.graph")
 local js = require("rutas.jslang")
 local util = require("rutas.util")
@@ -7,8 +7,8 @@ local M = {
   name = "express",
   lang = js.langs,
   globs = js.globs,
-  marker = [[['"](express|hono|@hono/[\w-]+)['"]|npm:(express|hono)]],
-  pattern = [[express|hono|Hono|[rR]outer|\b(export|exports|require)\b.*]],
+  marker = [[['"](express|hono|@hono/[\w-]+|fastify)['"]|npm:(express|hono)]],
+  pattern = [[express|hono|Hono|[fF]astify|[rR]outer|\b(export|exports|require)\b.*]],
 }
 
 local METHODS = {
@@ -207,7 +207,7 @@ function M.scan(files, root, tick)
     tick()
     local mod = mods[file]
     local src, versions = mod.src, 0
-    local eval, visit
+    local eval, visit, enter
 
     local function string(node, sure)
       local value = js.string(node, src)
@@ -265,7 +265,9 @@ function M.scan(files, root, tick)
       local name = text(target, src)
       local import = mod.imports[name:match("^[%w_$]+")]
       local source = import and import.source or ""
-      if kind == "new_expression" then
+      if source == "fastify" or name:match("^require%(['\"]fastify['\"]%)$") then
+        return { framework = "fastify" }
+      elseif kind == "new_expression" then
         if name:find("Hono$") and (source:find("hono") or source == "") then
           return { framework = "hono" }
         end
@@ -308,6 +310,56 @@ function M.scan(files, root, tick)
           if child then
             graph:edge(owner, child, util.join(path, inner or ""))
           end
+        end
+      end
+    end
+
+    --- Valor de una clave en un objeto literal.
+    local function property_of(object, name)
+      for _, pair in ipairs(object and object:type() == "object" and children(object) or {}) do
+        local key = field(pair, "key") or field(pair, "name")
+        if key and text(key, src) == name then
+          return field(pair, "value") or pair
+        end
+      end
+    end
+
+    --- Plugin de Fastify: recibe la instancia como primer parámetro.
+    local function plugin(node, env)
+      if FUNCTIONS[node:type()] then
+        versions = versions + 1
+        local id = file .. "#" .. versions
+        enter(node, env, id)
+        return id
+      elseif node:type() == "call_expression" and #children(field(node, "arguments")) > 0 then
+        local fn, first = field(node, "function"), children(field(node, "arguments"))[1]
+        if fn:type() == "import" then -- register(import("./rutas.js"))
+          local other, label = exported(js.string(first, src) or "", "default", file, 0)
+          return other and (other .. "@" .. label)
+        end
+        return plugin(first, env) -- fp(plugin)
+      elseif node:type() == "identifier" or node:type() == "member_expression" then
+        return (eval(node, env))
+      end
+    end
+
+    --- @fastify/autoload: cada carpeta es un prefijo.
+    local function autoload(owner, options, prefix)
+      local dir = property_of(options, "dir")
+      local parts = {}
+      for part in (dir and text(dir, src) or ""):gmatch("[\"']([^\"']+)[\"']") do
+        parts[#parts + 1] = part
+      end
+      if #parts == 0 then
+        return
+      end
+      local base = vim.fs.normalize(vim.fs.dirname(file) .. "/" .. table.concat(parts, "/"))
+      for other, target in pairs(mods) do
+        local item = target.exports.default
+        local folder = vim.fs.relpath(base, vim.fs.dirname(other))
+        if item and folder then
+          local path = folder == "." and "" or ("/" .. folder):gsub("/_", "/:")
+          graph:edge(owner, other .. "@" .. item.name .. ":1", util.join(prefix, path))
         end
       end
     end
@@ -366,6 +418,14 @@ function M.scan(files, root, tick)
       local args = children(field(node, "arguments"))
 
       if fn:type() ~= "member_expression" then
+        local import = fn:type() == "identifier" and mod.imports[text(fn, src)]
+        if import and import.source == "fastify-plugin" and args[1] then
+          if want and FUNCTIONS[args[1]:type()] then
+            enter(args[1], env, want)
+            return want, ""
+          end
+          return plugin(args[1], env), ""
+        end
         -- `registrar(app)`: el router pasa como argumento.
         local target = eval(fn, env)
         if target then
@@ -390,7 +450,32 @@ function M.scan(files, root, tick)
         return nil
       end
 
-      if METHODS[name] then
+      if name == "register" and args[1] then
+        local value = property_of(args[2], "prefix")
+          or property_of(property_of(args[2], "options") or args[2], "prefix")
+        local prefix = util.join(base, value and string(value, true) or "")
+        local import = args[1]:type() == "identifier" and mod.imports[text(args[1], src)]
+        if import and import.source == "@fastify/autoload" then
+          autoload(owner, args[2], prefix)
+        else
+          local child = plugin(args[1], env)
+          if child then
+            graph:edge(owner, child .. ":1", prefix)
+          end
+        end
+      elseif name == "route" and #args == 1 and args[1]:type() == "object" then
+        -- fastify.route({ method: ["GET"], url: "/x", handler })
+        local method, url = property_of(args[1], "method"), property_of(args[1], "url")
+        for _, verb in ipairs(method and url and paths(method) or {}) do
+          add(
+            owner,
+            METHODS[verb:lower()] or verb,
+            util.join(base, string(url, true)),
+            property_of(args[1], "handler"),
+            url
+          )
+        end
+      elseif METHODS[name] then
         if what == "route" then
           add(owner, METHODS[name], base, args[#args], property)
         elseif #args >= 2 then
@@ -449,7 +534,7 @@ function M.scan(files, root, tick)
     end
 
     --- Entra en una función con sus parámetros como routers posibles.
-    local function enter(node, env, id)
+    function enter(node, env, id)
       local inner = setmetatable({}, { __index = env })
       local params = field(node, "parameters")
       for i, param in ipairs(params and children(params) or {}) do
@@ -622,8 +707,11 @@ function M.scan(files, root, tick)
       -- `export default (app) => {...}` que nadie llama a la vista.
       local owner = key:match("^(.*):%d+$")
       local file = owner and owner:match("^(.-)@")
-      local looks = file and mods[file] and mods[file].src:find("['\"]express['\"]")
-      item = looks and { framework = "express" } or nil
+      for _, framework in ipairs({ "express", "fastify" }) do
+        if file and mods[file] and mods[file].src:find("['\"]" .. framework .. "['\"]") then
+          item = { framework = framework }
+        end
+      end
     end
     route.framework = item and item.framework
     return item ~= nil

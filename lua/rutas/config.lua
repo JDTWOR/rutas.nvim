@@ -7,6 +7,8 @@ M.defaults = {
   --- Raíz del proyecto. Una función recibe el buffer actual.
   ---@type nil|string|fun(buf: integer): string
   root = nil,
+  --- Servidor que se pone en los `curl` copiados.
+  base_url = "http://localhost:3000",
   --- Pon un framework a `false` para no buscarlo.
   frameworks = {
     axum = true,

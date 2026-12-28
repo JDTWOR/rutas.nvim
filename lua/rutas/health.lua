@@ -27,9 +27,9 @@ function M.check()
     go = "Go",
     java = "Spring",
     python = "FastAPI, Flask y Django",
-    javascript = "Express, Hono y NestJS",
-    typescript = "Express, Hono y NestJS",
-    tsx = "Express, Hono y NestJS",
+    javascript = "Express, Hono, Fastify y NestJS",
+    typescript = "Express, Hono, Fastify y NestJS",
+    tsx = "Express, Hono, Fastify y NestJS",
   }) do
     if pcall(vim.treesitter.language.inspect, lang) then
       health.ok(("Parser `%s` (%s)"):format(lang, use))

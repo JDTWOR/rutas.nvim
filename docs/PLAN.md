@@ -24,12 +24,13 @@ Una ruta es **parcial** (`~`) cuando su raíz es un router que nadie monta, o cu
   - Spring: constantes y `context-path`.
 - [x] **Fase 7. Más frameworks:** Actix Web, Rocket, Express, Hono y NestJS.
 
+- [x] **Fase 8. Día a día:** Fastify, de una URL a su handler, copiar como `curl`, rutas repetidas y búsqueda de archivos en paralelo.
+
 ## Por decidir, según el uso
 
-- [ ] Fastify, Koa y Elysia.
+- [ ] Koa y Elysia.
 - [ ] Spring en Kotlin y rutas funcionales; JAX-RS (Quarkus).
-- [ ] Copiar la ruta o generar un `curl` desde el buscador.
-- [ ] Avisar de rutas duplicadas.
+- [ ] Al revés: qué plantillas o llamadas del front usan una ruta.
 
 ## Añadir un framework
 

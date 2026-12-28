@@ -301,7 +301,7 @@ function M.http_attribute(attrs)
     name = name and name:match("[%w_]+$")
     local path = body and body:match('^%s*r?#*"([^"]*)"')
     if path and M.METHODS[name] then
-      return { methods = { M.METHODS[name] }, path = path }
+      return { methods = { M.METHODS[name] }, path = path, ranked = body:find("rank%s*=") ~= nil }
     elseif path and name == "route" then
       local methods = {}
       for method in body:gmatch('method%s*=%s*"?(%u+)"?') do
