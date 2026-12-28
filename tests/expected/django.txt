@@ -1,0 +1,7 @@
+ANY / views.home
+ANY /api/users/ UserViewSet
+ANY /blog/<slug:slug>/ PostView
+ANY /extra/one/ views.one
+ANY /old/(?P<pk>\d+)/ views.old
+ANY /shop/cart/ views.cart
+ANY ~/perdida/ views.lost

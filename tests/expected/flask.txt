@@ -1,0 +1,3 @@
+GET / index
+GET /blog/<slug> post
+PUT /blog/<slug> post

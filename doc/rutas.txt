@@ -1,0 +1,27 @@
+*rutas.txt*  Buscar las rutas HTTP de un proyecto
+
+                                                                  *rutas.nvim*
+Lee el código con tree-sitter y muestra las rutas HTTP con su método, ruta
+completa y handler. Soporta Axum, Go, Spring, FastAPI, Flask, Django y Blood.
+
+COMANDO                                                               *:Rutas*
+
+:Rutas [método|framework] ...
+    Abre el buscador. Sin argumentos muestra todo. Ejemplos: >
+        :Rutas post
+        :Rutas get axum
+<
+    Las rutas `ANY` salen con cualquier método. Las marcadas con `~` son
+    parciales: no se sabe dónde se monta su router.
+
+CONFIGURACIÓN                                                  *rutas.setup()*
+
+require("rutas").setup({opts})
+    picker       "auto" (por defecto), "snacks" o "select".
+    root         Ruta del proyecto, o función(buf) que la devuelve.
+    frameworks   Tabla; pon uno a `false` para no buscarlo.
+    exclude      Globs de ripgrep que se ignoran, relativos a la raíz.
+
+Requisitos: |:checkhealth| rutas
+
+ vim:tw=78:ts=8:ft=help:norl:

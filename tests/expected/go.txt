@@ -1,0 +1,17 @@
+ANY /any anyNote
+ANY /health closure
+DELETE /v1/users/:id remove
+GET /admin/stats stats
+GET /api/books books
+GET /articles/ list
+GET /articles/page page
+GET /notes/{id} getNote
+GET /ping closure
+GET /v1/users/:id show
+GET ~/perdida show
+PATCH /raw raw
+POST /admin/users createUser
+POST /api/books books
+POST /private private
+POST /v1/login login
+PUT /articles/{id}/ update

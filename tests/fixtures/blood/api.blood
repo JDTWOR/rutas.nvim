@@ -1,0 +1,9 @@
+service Api {
+    // @http.get(path: "/comentada")
+    @http.get(path: "/items/{id}")
+    fn ver(id: i64) -> Item
+
+    @http.post(path: "/items", status: 201)
+    @http.body(datos)
+    fn crear(datos: Datos) -> Item
+}

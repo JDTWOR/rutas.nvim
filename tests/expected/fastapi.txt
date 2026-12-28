@@ -1,0 +1,9 @@
+DELETE /users/{user_id} remove
+GET /health health
+GET /multi multi
+GET /v1/items/{item_id} show
+GET ~/perdida perdida
+POST /auth/token token
+POST /multi multi
+POST /v1/items create
+WS /ws ws

@@ -1,0 +1,96 @@
+--- Grafo de routers. Cada nodo es un router (una variable, lo que devuelve una
+--- función, un urls.py...) y cada arista dice bajo qué prefijo se monta uno en otro.
+--- La ruta completa sale de subir desde el nodo hasta sus raíces.
+local util = require("rutas.util")
+
+---@class rutas.Route
+---@field method string
+---@field path string
+---@field handler string
+---@field file string
+---@field line integer
+---@field col integer
+---@field framework string
+---@field partial boolean  falta (o puede faltar) parte de la ruta
+
+local Graph = {}
+Graph.__index = Graph
+
+function Graph.new()
+  return setmetatable({ routes = {}, parents = {}, own = {} }, Graph)
+end
+
+function Graph:route(key, route)
+  route.node = key
+  self.routes[#self.routes + 1] = route
+end
+
+---@param override? boolean  el prefijo sustituye al propio del hijo (Flask)
+function Graph:edge(parent, child, prefix, override)
+  if parent ~= child then
+    self.parents[child] = self.parents[child] or {}
+    table.insert(self.parents[child], { key = parent, prefix = prefix or "", override = override })
+  end
+end
+
+---@param opts { framework: string, collapse?: boolean, is_partial?: fun(root: string): boolean }
+---@return rutas.Route[]
+function Graph:resolve(opts)
+  local memo, visiting = {}, {}
+
+  -- Prefijos posibles de un nodo: { [prefijo] = es_parcial }
+  local function prefixes(key)
+    if memo[key] then
+      return memo[key]
+    end
+    if visiting[key] then
+      return {}
+    end
+    visiting[key] = true
+    local out = {}
+    local own = self.own[key] or ""
+    for _, parent in ipairs(self.parents[key] or {}) do
+      for prefix, partial in pairs(prefixes(parent.key)) do
+        local full = util.join(prefix, parent.prefix, opts.collapse)
+        full = parent.override and full or util.join(full, own, opts.collapse)
+        out[full] = partial and out[full] ~= false
+      end
+    end
+    if next(out) == nil then
+      out[own] = opts.is_partial ~= nil and opts.is_partial(key)
+    end
+    visiting[key] = nil
+    memo[key] = out
+    return out
+  end
+
+  local out, seen = {}, {}
+  for _, route in ipairs(self.routes) do
+    local found = prefixes(route.node)
+    local complete = vim.tbl_contains(vim.tbl_values(found), false)
+    for prefix, partial in pairs(found) do
+      -- Si se conoce una ruta completa, las parciales solo son ruido.
+      if not (partial and complete) then
+        local path = util.join(prefix, route.path, opts.collapse)
+        path = path == "" and "/" or path
+        local id = table.concat({ route.method, path, route.file, route.line, route.col }, "\0")
+        if not seen[id] then
+          seen[id] = true
+          out[#out + 1] = {
+            method = route.method,
+            path = path,
+            handler = route.handler,
+            file = route.file,
+            line = route.line,
+            col = route.col,
+            framework = route.framework or opts.framework,
+            partial = partial or path:find("‹", 1, true) ~= nil,
+          }
+        end
+      end
+    end
+  end
+  return out
+end
+
+return Graph
